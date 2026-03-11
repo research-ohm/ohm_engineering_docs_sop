@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering Documentation Playbook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&family=Instrument+Serif&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #root { height: 100%; }
+    body { font-family: 'DM Sans', system-ui, sans-serif; background: #F8FAFC; }
+    button { font-family: inherit; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #1E293B; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+    @media (max-width: 768px) {
+      .layout { grid-template-columns: 1fr !important; grid-template-rows: auto auto 1fr !important; }
+      .sidebar { flex-direction: row !important; overflow-x: auto; overflow-y: hidden !important; padding: 10px 8px !important; flex-wrap: nowrap; }
+      .sidebar button { flex-shrink: 0; padding: 8px 14px !important; border-left: none !important; border-bottom: 3px solid transparent; }
+      .sidebar button.active-nav { border-left: none !important; border-bottom-color: var(--accent) !important; }
+      .main-content { max-height: none !important; padding: 20px 16px !important; }
+      .template-grid { grid-template-columns: 1fr !important; }
+      .tool-grid { grid-template-columns: 1fr !important; }
+      .donts-grid { grid-template-columns: 1fr !important; }
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState } = React;
+
+const sections = [
+  { id: "philosophy", label: "Philosophy", icon: "◈", color: "#F59E0B" },
+  { id: "hld",        label: "HLD",         icon: "⬡", color: "#3B82F6" },
+  { id: "lld",        label: "LLD",         icon: "⬢", color: "#8B5CF6" },
+  { id: "ai",         label: "AI Projects", icon: "◉", color: "#10B981" },
+  { id: "versioning", label: "Versioning",  icon: "↻", color: "#EC4899" },
+  { id: "sop",        label: "SOPs",        icon: "☑", color: "#F97316" },
+  { id: "tools",      label: "Free Tools",  icon: "⚙", color: "#06B6D4" },
+  { id: "slack",      label: "Slack OS",    icon: "◫", color: "#6366F1" },
+  { id: "goalsetting",label: "Goals",       icon: "◎", color: "#EF4444" },
+  { id: "donts",      label: "Anti-Patterns",icon: "✕", color: "#64748B" },
+];
+
+const content = {
+  philosophy: {
+    title: "The Core Philosophy",
+    subtitle: "Why most startup docs fail — and the mindset shift",
+    blocks: [
+      { type: "principle", title: "Documentation is a product, not a chore", body: "Treat your docs like your codebase. It has owners, versions, reviews, and deprecation. Undocumented decisions are technical debt you don't know you owe." },
+      { type: "principle", title: "Write for your future self at 2am", body: "The reader is always someone under pressure — a new hire, a panicked engineer in an incident, a founder in a board meeting. Every doc should answer: what is this, why does it exist, and what do I do right now?" },
+      { type: "principle", title: "The Documentation Pyramid", body: null, visual: "pyramid" },
+      { type: "rule", title: "The 3-Layer Rule", items: [
+        "Layer 1 — WHY: Business context, goals, constraints. Lives in Notion/Confluence.",
+        "Layer 2 — WHAT: Architecture, data flows, contracts. Lives in diagrams + README.",
+        "Layer 3 — HOW: Implementation detail. Lives close to code (inline, ADRs, changelogs).",
+      ]},
+    ],
+  },
+  hld: {
+    title: "High-Level Design (HLD)",
+    subtitle: "The 30,000ft view — for PMs, founders, and new engineers",
+    blocks: [
+      { type: "what", title: "What HLD covers", items: [
+        "System purpose and business goals",
+        "Major components and their responsibilities",
+        "Data flows between components (no implementation detail)",
+        "External integrations and third-party services",
+        "Non-functional requirements (scale, latency, availability)",
+        "Technology choices + rationale (why Postgres over Mongo)",
+        "Deployment topology (cloud, region, infra overview)",
+      ]},
+      { type: "template", title: "HLD Document Template", fields: [
+        { label: "Project Name + Version", hint: "e.g. Customer Support Bot v1.2" },
+        { label: "Problem Statement",      hint: "1 paragraph. Why does this exist?" },
+        { label: "Goals & Non-Goals",      hint: "Explicit scope boundary" },
+        { label: "Stakeholders",           hint: "Who owns, who reviews, who is affected" },
+        { label: "System Context Diagram", hint: "C4 Level 1 — system in its environment" },
+        { label: "Component Diagram",      hint: "C4 Level 2 — major modules" },
+        { label: "Data Flow Diagram",      hint: "How data moves end-to-end" },
+        { label: "Tech Stack Decisions",   hint: "Table: Choice | Alternatives | Reason" },
+        { label: "NFRs",                   hint: "Latency, scale, uptime SLAs" },
+        { label: "Open Questions / Risks", hint: "Known unknowns at design time" },
+        { label: "Revision History",       hint: "Date | Author | Summary of change" },
+      ]},
+      { type: "rule", title: "HLD Golden Rules", items: [
+        "No code snippets — if you're writing code, you're in LLD territory",
+        "Every major decision needs a rationale (the 'why', not just the 'what')",
+        "HLD should be reviewable by a non-engineer (PM, founder)",
+        "One diagram > one thousand words. Use the C4 model.",
+        "Must be updated before any major architectural change ships",
+      ]},
+    ],
+  },
+  lld: {
+    title: "Low-Level Design (LLD)",
+    subtitle: "The implementation blueprint — for engineers building the thing",
+    blocks: [
+      { type: "what", title: "What LLD covers", items: [
+        "Class/module structure and relationships",
+        "Database schema design (tables, indexes, relations)",
+        "API contracts (endpoints, request/response shapes)",
+        "Algorithm and data structure choices",
+        "Error handling and edge cases",
+        "Caching strategy",
+        "Security: auth, input validation, secrets handling",
+        "Sequence diagrams for complex flows",
+      ]},
+      { type: "template", title: "LLD Document Template", fields: [
+        { label: "Feature/Module Name",       hint: "Scoped to one concern" },
+        { label: "Parent HLD Reference",      hint: "Link to parent HLD doc" },
+        { label: "Sequence Diagram",          hint: "For every non-trivial flow" },
+        { label: "Data Models",               hint: "Schema, types, validation rules" },
+        { label: "API Spec",                  hint: "OpenAPI / Postman collection link" },
+        { label: "Error States",              hint: "What can fail, what happens when it does" },
+        { label: "Security Considerations",   hint: "Auth, data sensitivity, injection risks" },
+        { label: "Testing Strategy",          hint: "Unit, integration, edge cases to cover" },
+        { label: "Performance Notes",         hint: "Bottlenecks identified, mitigation" },
+        { label: "Dependencies",              hint: "Other services/modules this touches" },
+      ]},
+      { type: "rule", title: "LLD Anti-Patterns", items: [
+        "Don't write LLD for every tiny feature — reserve for complex flows",
+        "Never let LLD become stale: if it's not maintained, delete it",
+        "Don't duplicate what's already in code comments — LLD is for decisions and flows",
+        "Avoid over-specification: leave room for implementation judgment",
+      ]},
+    ],
+  },
+  ai: {
+    title: "AI Project Documentation",
+    subtitle: "RAG pipelines, Agents, Automations — uniquely complex to document",
+    blocks: [
+      { type: "callout", body: "AI projects have non-deterministic behavior, probabilistic outputs, and system prompts that are effectively config. Standard software doc patterns break here. You need additional layers." },
+      { type: "what", title: "What's different about AI docs", items: [
+        "Prompts are code — version control them like code",
+        "Model versions matter: GPT-4o vs GPT-4-turbo behave differently",
+        "Evaluation (Evals) is your testing suite — document it",
+        "Data pipelines for RAG need their own lineage docs",
+        "Agent decision trees need flow diagrams",
+        "Failure modes are probabilistic — document observed failures",
+      ]},
+      { type: "template", title: "RAG System Doc Template", fields: [
+        { label: "Use Case",               hint: "What question does this answer? For whom?" },
+        { label: "Knowledge Base",         hint: "Source docs, update frequency, ownership" },
+        { label: "Chunking Strategy",      hint: "Chunk size, overlap, why these values" },
+        { label: "Embedding Model",        hint: "Model name + version, dimensions" },
+        { label: "Vector Store",           hint: "Tool, index config, similarity metric" },
+        { label: "Retrieval Config",       hint: "Top-K, reranking, hybrid search?" },
+        { label: "System Prompt",          hint: "Versioned, with change rationale" },
+        { label: "LLM Config",             hint: "Model, temperature, max tokens, why" },
+        { label: "Eval Suite",             hint: "Test questions + expected behavior" },
+        { label: "Failure Modes Observed", hint: "Hallucinations, retrievals that failed" },
+        { label: "Latency & Cost Baseline",hint: "P50/P95 latency, cost per query" },
+      ]},
+      { type: "template", title: "AI Agent Doc Template", fields: [
+        { label: "Agent Goal",              hint: "Single sentence: what does it autonomously achieve?" },
+        { label: "Tools Available",         hint: "List each tool, its purpose, its risks" },
+        { label: "Decision Flow Diagram",   hint: "How does the agent decide what to do?" },
+        { label: "Human-in-the-loop Points",hint: "Where does it pause for approval?" },
+        { label: "System Prompt (versioned)",hint: "Persona, constraints, output format" },
+        { label: "Memory Strategy",         hint: "Short-term, long-term, episodic?" },
+        { label: "Guardrails",              hint: "What it's explicitly prevented from doing" },
+        { label: "Observed Edge Cases",     hint: "Log of unexpected behaviors" },
+        { label: "Rollback Plan",           hint: "How to disable or revert" },
+      ]},
+      { type: "rule", title: "Prompt Versioning SOP", items: [
+        "Store all prompts in /prompts/ folder in your repo — not in env vars",
+        "Use semantic versioning: prompt-v1.2.0.md",
+        "Every prompt file has a header: Purpose | Model | Last Tested | Author",
+        "Never modify a prompt without running your eval suite first",
+        "Keep a CHANGELOG.md for each major prompt — what changed and why",
+      ]},
+    ],
+  },
+  versioning: {
+    title: "Versioning Docs",
+    subtitle: "Docs rot fast. Version control is the antidote.",
+    blocks: [
+      { type: "rule", title: "Document Versioning Model", items: [
+        "Use semantic versioning for all design docs: v1.0.0 (major.minor.patch)",
+        "Major (v2.0.0): architectural change, new system, breaking redesign",
+        "Minor (v1.1.0): new feature, significant addition to existing system",
+        "Patch (v1.0.1): typo fix, clarification, small update",
+      ]},
+      { type: "template", title: "Standard Doc Header Block", fields: [
+        { label: "Document Title", hint: "" },
+        { label: "Version",        hint: "e.g. v1.3.0" },
+        { label: "Status",         hint: "Draft | In Review | Approved | Deprecated" },
+        { label: "Owner",          hint: "Single person accountable" },
+        { label: "Last Updated",   hint: "Date" },
+        { label: "Reviewers",      hint: "Who approved this version" },
+        { label: "Linked Docs",    hint: "Parent HLD, child LLDs, tickets" },
+      ]},
+      { type: "rule", title: "Revision History Table (bottom of every doc)", items: [
+        "Columns: Version | Date | Author | Summary of Change",
+        "Every meaningful edit gets a row — even if the version patch is small",
+        "Deprecated docs: mark clearly with date and link to replacement",
+        "Quarterly doc audits: flag stale docs for update or deletion",
+      ]},
+      { type: "what", title: "Git for Docs", items: [
+        "Store all design docs in /docs/ inside your repo — versioned with code",
+        "PR reviews for doc changes on major architecture decisions",
+        "Use GitHub/GitLab Wiki for discoverable, cross-linked docs",
+        "Tag doc commits with [docs] prefix for clean history",
+        "Architecture Decision Records (ADRs) live in /docs/adr/ — never deleted",
+      ]},
+    ],
+  },
+  sop: {
+    title: "Standard Operating Procedures",
+    subtitle: "The rituals that make documentation actually happen",
+    blocks: [
+      { type: "what", title: "SOPs to establish from Day 1", items: [
+        "New Project SOP: HLD required before first sprint. Template-driven.",
+        "Feature SOP: LLD required for any feature touching more than 2 services",
+        "AI Change SOP: Eval run required before any prompt/model change ships",
+        "Incident SOP: Post-mortem doc required within 48hrs of any P0/P1",
+        "Onboarding SOP: New hire follows docs — gaps they find get fixed immediately",
+        "Quarterly Doc Audit: All docs reviewed, stale ones deprecated",
+        "Decision Log SOP: Any decision made in Slack gets logged in Notion same day",
+      ]},
+      { type: "rule", title: "The Decision Log SOP (Critical for Slack teams)", items: [
+        "Any architectural or product decision made in Slack MUST be logged",
+        "Designate a #decisions Slack channel — decisions posted here trigger a Notion log",
+        "Decision log format: Date | Decision | Context | Alternatives Rejected | Owner",
+        "Use Slack's bookmark feature to flag decisions in channels temporarily",
+        "Weekly: Slack decisions → Notion decision log. Assign a rotating owner.",
+      ]},
+      { type: "rule", title: "New AI Project Checklist (Before Code Starts)", items: [
+        "☐ HLD written and reviewed",
+        "☐ Prompt(s) drafted and stored in /prompts/",
+        "☐ Eval suite defined (even 10 test cases is enough to start)",
+        "☐ Data sources documented (RAG) or tools listed (Agent)",
+        "☐ Cost estimate per 1000 queries documented",
+        "☐ Rollback plan documented",
+        "☐ Slack channel created: #proj-[name]",
+        "☐ Owner assigned in doc header",
+      ]},
+    ],
+  },
+  tools: {
+    title: "Free Tool Stack",
+    subtitle: "Build a documentation OS without spending a rupee",
+    blocks: [
+      { type: "toolstack", title: "Recommended Free Stack", tools: [
+        { name: "Notion (Free)",      role: "Central knowledge base", use: "HLD docs, decision logs, SOPs, onboarding wikis, project pages", tip: "Use database views as your doc registry" },
+        { name: "GitHub / GitLab",    role: "Code-adjacent docs",     use: "LLD docs in /docs/, ADRs, prompt versioning, README standards",  tip: "/docs/adr/ for decisions, /prompts/ for AI configs" },
+        { name: "Excalidraw (Free)",  role: "Diagrams",               use: "HLD architecture diagrams, data flows, agent decision trees",     tip: "Use Excalidraw libraries for C4 model shapes" },
+        { name: "draw.io / diagrams.net", role: "Formal diagrams",    use: "Sequence diagrams, ER diagrams, network topology",               tip: "Free, stores to Google Drive or GitHub" },
+        { name: "Mermaid (in GitHub MD)", role: "Inline diagrams",    use: "Flowcharts, sequence diagrams, ER diagrams inside README files",  tip: "```mermaid blocks render natively in GitHub" },
+        { name: "Slack",              role: "Communication OS",       use: "Channel naming conventions, decision capture, doc links pinned",  tip: "See Slack OS section for full setup" },
+        { name: "Linear (Free tier)", role: "Goal & project tracking",use: "Link tickets to docs, track doc-writing as tasks",               tip: "Every HLD/LLD gets a Linear ticket — docs are work" },
+        { name: "Loom (Free tier)",   role: "Video docs",             use: "Architecture walkthroughs, onboarding videos, demo recordings",   tip: "25 videos free. For AI projects: record your eval runs" },
+      ]},
+    ],
+  },
+  slack: {
+    title: "Slack as Documentation OS",
+    subtitle: "Slack is where decisions die — unless you build structure",
+    blocks: [
+      { type: "rule", title: "Channel Naming Convention", items: [
+        "#proj-[name] — project-specific discussion",
+        "#proj-[name]-alerts — automated alerts for that project",
+        "#decisions — all decisions that need to be logged",
+        "#docs-updates — bot posts when docs are updated (GitHub webhook)",
+        "#incidents — P0/P1 response + post-mortem links",
+        "#eng-[domain] — e.g. #eng-ai, #eng-infra, #eng-backend",
+        "#onboarding — new hires ask questions, answers get doc'd",
+      ]},
+      { type: "rule", title: "Slack Documentation Rituals", items: [
+        "Pin doc links in every #proj-* channel header",
+        "Use Slack's canvas feature (free) as a lightweight project brief",
+        "Bookmark decisions in threads — move to Notion weekly",
+        "Every PR merged: auto-post to #proj-[name] via GitHub Slack app (free)",
+        "Use /remind in Slack for doc audit reminders",
+      ]},
+      { type: "rule", title: "Slack + Notion Integration (Free)", items: [
+        "When a decision is made in Slack → post in #decisions with @here",
+        "Format: Decision: [X] | Context: [Y] | Owner: [@person]",
+        "Assigned person logs it in Notion decision log same day",
+        "Weekly 15-min 'doc sync' meeting: clear the #decisions backlog",
+        "For AI projects: #ai-evals channel — post eval results after every model change",
+      ]},
+      { type: "what", title: "Slack Canvas as Project Brief (Free Feature)", items: [
+        "Each #proj-* channel gets a Canvas as the 'north star' doc",
+        "Canvas contains: Goal, Owner, Links to HLD/LLD, Current Status, Key Decisions",
+        "Canvas is the first thing anyone reads when joining a project channel",
+        "Update Canvas at each sprint milestone — 5 minutes max",
+      ]},
+    ],
+  },
+  goalsetting: {
+    title: "Goal Setting & Project Framing",
+    subtitle: "Docs without goals are just words. Goals without docs are just hopes.",
+    blocks: [
+      { type: "rule", title: "The Project Charter (One Page Max)", items: [
+        "North Star Metric: One number that tells you if this project succeeded",
+        "Problem Statement: What's broken? Who feels the pain?",
+        "Success Criteria: 3-5 measurable outcomes with deadlines",
+        "Out of Scope: Explicit list of what you're NOT building",
+        "Risks: Top 3 things that could kill this project",
+        "Owner: One person. Not a team. One person.",
+      ]},
+      { type: "what", title: "For AI Projects Specifically", items: [
+        "Define accuracy baseline before you start (current state, even if 0%)",
+        "Define 'good enough': what eval score / accuracy do you ship at?",
+        "Document cost targets: max $ per query / per user / per month",
+        "Set latency targets: P95 latency for acceptable UX",
+        "Define the minimum eval suite upfront — not after building",
+        "Document the human escalation path: when should AI defer to human?",
+      ]},
+      { type: "rule", title: "OKR → Doc Traceability", items: [
+        "Every company/team OKR should trace to at least one HLD doc",
+        "Every HLD doc should reference which OKR it serves",
+        "This creates a closed loop: strategy ↔ architecture ↔ execution",
+        "Quarterly: review HLDs against current OKRs — retire docs for abandoned goals",
+      ]},
+    ],
+  },
+  donts: {
+    title: "Anti-Patterns to Eliminate",
+    subtitle: "What good teams actively prevent",
+    blocks: [
+      { type: "donts", title: "The Deadly Sins of Startup Documentation", items: [
+        { sin: "Decisions only in Slack threads",       consequence: "6 months later: nobody knows why the system was built this way" },
+        { sin: "Docs written after the code",           consequence: "They describe what was built, not why — useless for future decisions" },
+        { sin: "One mega-wiki nobody maintains",        consequence: "Becomes a graveyard. New hires trust nothing. Entropy wins." },
+        { sin: "Prompts stored in .env files",          consequence: "No version history, no review, no rollback — a disaster waiting" },
+        { sin: "Undated diagrams",                      consequence: "Is this the current architecture or from 2 years ago? Nobody knows." },
+        { sin: "No doc owner",                          consequence: "Everyone's responsible = nobody's responsible. Docs rot." },
+        { sin: "Copying docs instead of linking",       consequence: "3 versions of truth. All slightly different. All wrong." },
+        { sin: "LLD before HLD is agreed",              consequence: "You over-engineer the wrong thing. Classic startup trap." },
+        { sin: "AI evals only done manually once",      consequence: "Model updates silently break behavior. No one knows until prod." },
+        { sin: "Onboarding docs separate from system docs", consequence: "Onboarding docs drift from reality. New hires start wrong." },
+      ]},
+    ],
+  },
+};
+
+function PyramidViz() {
+  const tiers = [
+    { label: "Strategy / Goals", width: "42%", bg: "#F59E0B", text: "Charters, OKRs" },
+    { label: "HLD",              width: "60%", bg: "#3B82F6", text: "Architecture, Decisions" },
+    { label: "LLD",              width: "76%", bg: "#8B5CF6", text: "Schemas, APIs, Flows" },
+    { label: "Code + ADRs",      width: "92%", bg: "#10B981", text: "README, Inline, ADRs" },
+  ];
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "3px", margin: "16px 0 4px" }}>
+      {tiers.map((t, i) => (
+        <div key={i} style={{ width: t.width, background: t.bg, padding: "10px 16px", borderRadius: "5px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ color: "#fff", fontWeight: 700, fontSize: "13px" }}>{t.label}</span>
+          <span style={{ color: "rgba(255,255,255,0.8)", fontSize: "11px" }}>{t.text}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Block({ block }) {
+  if (block.type === "principle") return (
+    <div style={{ background: "#FFFBEB", border: "1px solid #FDE68A", borderLeft: "4px solid #F59E0B", borderRadius: "8px", padding: "18px 20px" }}>
+      <div style={{ fontWeight: 700, color: "#92400E", marginBottom: "6px", fontSize: "14px" }}>{block.title}</div>
+      {block.body && <p style={{ color: "#78350F", margin: 0, fontSize: "14px", lineHeight: 1.6 }}>{block.body}</p>}
+      {block.visual === "pyramid" && <PyramidViz />}
+    </div>
+  );
+
+  if (block.type === "callout") return (
+    <div style={{ background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: "8px", padding: "16px 20px", fontSize: "14px", color: "#92400E", lineHeight: 1.6, fontStyle: "italic" }}>
+      ⚠ {block.body}
+    </div>
+  );
+
+  if (block.type === "what") return (
+    <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: "10px", padding: "20px" }}>
+      <div style={{ fontWeight: 700, color: "#1E293B", marginBottom: "14px", fontSize: "15px" }}>{block.title}</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+        {block.items.map((item, j) => (
+          <div key={j} style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
+            <span style={{ color: "#10B981", fontWeight: 800, marginTop: "1px", flexShrink: 0 }}>→</span>
+            <span style={{ color: "#334155", fontSize: "14px", lineHeight: 1.5 }}>{item}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (block.type === "rule") return (
+    <div style={{ background: "#EFF6FF", border: "1px solid #BFDBFE", borderLeft: "4px solid #3B82F6", borderRadius: "8px", padding: "18px 20px" }}>
+      <div style={{ fontWeight: 700, color: "#1E40AF", marginBottom: "12px", fontSize: "14px" }}>{block.title}</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+        {block.items.map((item, j) => (
+          <div key={j} style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
+            <span style={{ color: "#3B82F6", fontWeight: 800, marginTop: "1px", flexShrink: 0 }}>▸</span>
+            <span style={{ color: "#1E3A5F", fontSize: "14px", lineHeight: 1.5 }}>{item}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (block.type === "template") return (
+    <div style={{ background: "#FAF5FF", border: "1px solid #E9D5FF", borderRadius: "10px", padding: "20px" }}>
+      <div style={{ fontWeight: 700, color: "#5B21B6", marginBottom: "14px", fontSize: "15px" }}>📄 {block.title}</div>
+      <div style={{ display: "grid", gap: "8px" }}>
+        {block.fields.map((field, j) => (
+          <div key={j} className="template-grid" style={{ display: "grid", gridTemplateColumns: "200px 1fr", gap: "12px", background: "#fff", border: "1px solid #EDE9FE", borderRadius: "6px", padding: "10px 14px", alignItems: "center" }}>
+            <span style={{ fontWeight: 600, color: "#4C1D95", fontSize: "13px" }}>{field.label}</span>
+            <span style={{ color: "#7C3AED", fontSize: "12px", fontStyle: "italic" }}>{field.hint}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (block.type === "toolstack") return (
+    <div>
+      <div style={{ fontWeight: 700, color: "#1E293B", marginBottom: "14px", fontSize: "15px" }}>{block.title}</div>
+      <div style={{ display: "grid", gap: "10px" }}>
+        {block.tools.map((tool, j) => (
+          <div key={j} className="tool-grid" style={{ background: "#F0FDFA", border: "1px solid #99F6E4", borderRadius: "10px", padding: "14px 16px", display: "grid", gridTemplateColumns: "160px 1fr 1fr", gap: "12px", alignItems: "start" }}>
+            <div>
+              <div style={{ fontWeight: 800, color: "#134E4A", fontSize: "13px" }}>{tool.name}</div>
+              <div style={{ color: "#0F766E", fontSize: "11px", marginTop: "2px" }}>{tool.role}</div>
+            </div>
+            <div style={{ color: "#1F5F5B", fontSize: "13px" }}>{tool.use}</div>
+            <div style={{ color: "#0D9488", fontSize: "12px", fontStyle: "italic" }}>💡 {tool.tip}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (block.type === "donts") return (
+    <div>
+      <div style={{ fontWeight: 700, color: "#1E293B", marginBottom: "14px", fontSize: "15px" }}>{block.title}</div>
+      <div style={{ display: "grid", gap: "8px" }}>
+        {block.items.map((item, j) => (
+          <div key={j} className="donts-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", background: "#fff", border: "1px solid #E2E8F0", borderRadius: "8px", overflow: "hidden" }}>
+            <div style={{ padding: "12px 16px", background: "#FEF2F2", borderRight: "1px solid #FECACA" }}>
+              <span style={{ color: "#DC2626", fontSize: "13px", fontWeight: 600 }}>✕ {item.sin}</span>
+            </div>
+            <div style={{ padding: "12px 16px" }}>
+              <span style={{ color: "#64748B", fontSize: "13px" }}>{item.consequence}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  return null;
+}
+
+function SectionContent({ section }) {
+  const data = content[section];
+  if (!data) return null;
+  return (
+    <div>
+      <div style={{ marginBottom: "32px" }}>
+        <h2 style={{ fontSize: "28px", fontWeight: 800, color: "#0F172A", margin: "0 0 6px 0", fontFamily: "'Instrument Serif', Georgia, serif", letterSpacing: "-0.5px" }}>{data.title}</h2>
+        <p style={{ color: "#64748B", margin: 0, fontSize: "15px" }}>{data.subtitle}</p>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+        {data.blocks.map((block, i) => <Block key={i} block={block} />)}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [active, setActive] = useState("philosophy");
+  return (
+    <div className="layout" style={{ fontFamily: "'DM Sans', system-ui, sans-serif", background: "#F8FAFC", minHeight: "100vh", display: "grid", gridTemplateColumns: "220px 1fr", gridTemplateRows: "auto 1fr" }}>
+      {/* Header */}
+      <div style={{ gridColumn: "1 / -1", background: "#0F172A", padding: "20px 28px", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
+        <div>
+          <div style={{ fontFamily: "'Instrument Serif', Georgia, serif", fontSize: "22px", color: "#fff", fontWeight: 400, letterSpacing: "-0.3px" }}>Engineering Documentation Playbook</div>
+          <div style={{ color: "#64748B", fontSize: "12px", marginTop: "2px" }}>HLD · LLD · AI Projects · SOPs · Versioning · Slack OS</div>
+        </div>
+        <div style={{ background: "#1E293B", padding: "6px 14px", borderRadius: "20px", color: "#94A3B8", fontSize: "11px", border: "1px solid #334155" }}>For Startups · Free Tools Only</div>
+      </div>
+
+      {/* Sidebar */}
+      <div className="sidebar" style={{ background: "#1E293B", padding: "20px 0", display: "flex", flexDirection: "column", gap: "2px", overflowY: "auto" }}>
+        {sections.map(s => (
+          <button key={s.id} onClick={() => setActive(s.id)}
+            className={active === s.id ? "active-nav" : ""}
+            style={{ "--accent": s.color, display: "flex", alignItems: "center", gap: "10px", padding: "10px 20px", background: active === s.id ? "#0F172A" : "transparent", border: "none", cursor: "pointer", textAlign: "left", borderLeft: active === s.id ? `3px solid ${s.color}` : "3px solid transparent", transition: "all 0.15s" }}>
+            <span style={{ color: s.color, fontSize: "16px", width: "20px", textAlign: "center" }}>{s.icon}</span>
+            <span style={{ color: active === s.id ? "#F1F5F9" : "#94A3B8", fontSize: "13px", fontWeight: active === s.id ? 600 : 400 }}>{s.label}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Main */}
+      <div className="main-content" style={{ padding: "32px 36px", overflowY: "auto", maxHeight: "calc(100vh - 70px)" }}>
+        <SectionContent section={active} />
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script>
+</body>
+</html>
